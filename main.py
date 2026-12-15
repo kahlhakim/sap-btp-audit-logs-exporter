@@ -210,3 +210,67 @@ def fetch_audit_logs(access_token):
 
     return all_records
 
+### EXPORT AUDIT LOGS INTO JSON FORMAT
+def export_to_json(records):
+    timestamp = datetime.now(
+        timezone.utc
+    ).strftime("%Y%m%dT%H%M%S")
+
+    filename = f"btp_audit_logs_{timestamp}.json"
+    filepath = EXPORT_DIR / filename
+
+    export_data = {
+        "export_metadata": {
+            "exported_at": datetime.now(timezone.utc).isoformat(),
+            "time_from": TIME_FROM or None,
+            "time_to": TIME_TO or None,
+            "category": CATEGORY or "ALL",
+            "total_records": len(records)
+        },"records": records
+    }
+
+    with open(filepath, "w", encoding="utf-8") as f:
+        json.dump(export_data, f, ensure_ascii=False, indent=4)
+
+    logger.info("JSON export completed.")
+    logger.info("File: %s", filepath.resolve())
+    logger.info("Total records exported: %s", len(records))
+
+    return filepath
+
+### RUN THE APPLICATION
+def main():
+    try:
+        logger.info("=" * 50)
+        logger.info("Starting BTP Audit Log Exporter...")
+        logger.info("=" * 50)
+        validate_config()
+
+        access_token = get_access_token()
+        records = fetch_audit_logs(access_token)
+        filepath = export_to_json(records)
+
+        logger.info("=" * 50)
+        logger.info("Audit log export completed successfully!")
+        logger.info("Exported file: %s", filepath)
+        logger.info("=" * 50)
+    except requests.exceptions.HTTPError as error:
+        logger.error("HTTP API Error: %s", error)
+
+        if error.response is not None:
+            logger.error(
+                "Response: %s",
+                error.response.text[:1000]
+            )
+        raise
+
+    except requests.exceptions.RequestException as error:
+        logger.error("Connection Error: %s", error)
+        raise
+
+    except Exception as error:
+        logger.exception("Export failed: %s", error)
+        raise
+
+if __name__ == "__main__":
+    main()
