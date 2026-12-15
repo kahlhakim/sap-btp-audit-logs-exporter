@@ -76,7 +76,7 @@ def get_access_token():
 
     response = requests.post(
         token_url,
-        auth={CLIENT_ID, CLIENT_SECRET},
+        auth=(CLIENT_ID, CLIENT_SECRET),
         data={"grant_type": "client_credentials"},
         timeout=30
     )
@@ -108,7 +108,7 @@ def extract_records(payload):
                 if isinstance(records, dict):
                     return [records]
                 raise ValueError(
-                    f"Unexpected response structure under '{key}': {type(records)}"
+                    f"Unexpected response structure under '{key}'."
                 )
         return [payload]
     raise ValueError("Unexpected API response format!")
