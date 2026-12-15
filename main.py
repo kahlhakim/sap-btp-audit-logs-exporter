@@ -94,3 +94,119 @@ def get_access_token():
     logger.info("Access token obtained successfully.")
 
     return access_token
+
+### EXTRACTION OF RECORDS FROM API RESPONSE
+
+def extract_records(payload):
+    if isinstance(payload, list):
+        return payload
+
+    if isinstance(payload, dict):
+        for key in ("records", "auditing", "value", "data"):
+            if key in payload:
+                records = payload[key]
+                if isinstance(records, list):
+                    return records
+                if isinstance(records, dict):
+                    return [records]
+                raise ValueError(
+                    f"Unexpected response structure under '{key}': {type(records)}"
+                )
+        return [payload]
+    raise ValueError("Unexpected API response format!")
+
+### EXTRACT PAGINATION HANDLE
+
+def get_next_handle(response):
+    paging_header = response.headers.get("Paging")
+    if not paging_header:
+        return None
+
+    match = re.search(
+        r"(?:^|[,;\s])handle\s*=\s*(.+?)\s*$",
+        paging_header,
+        flags=re.IGNORECASE
+    )
+    if match:
+        return match.group(1).strip()
+
+    return None
+
+### RETRIEVE AUDIT LOG RECORDS
+
+def fetch_audit_logs(access_token):
+    headers = {
+        "Authorization": f"Bearer {access_token}",
+        "Accept": "application/json"
+    }
+
+    params = {}
+    if TIME_FROM and TIME_TO:
+        params["timeFrom"] = TIME_FROM
+        params["timeTo"] = TIME_TO
+    if CATEGORY:
+        params["category"] = CATEGORY
+
+    all_records = []
+    next_handle = None
+
+    logger.info("Starting to fetch audit logs...")
+    page_number = 0
+    while True:
+
+        page_number += 1
+        ## ON INITIAL REQUEST, WILL USE time/category filters
+        ## Subsequent requests, will use returned page handle
+        request_params = (
+            params.copy() if page_number == 1 else {}
+        )
+
+        if next_handle:
+            request_params["handle"] = next_handle
+
+        logger.info(
+            "Retrieving page %s...", page_number
+        )
+
+        for attempt in range(5):
+            response = requests.get(
+                API_ENDPOINT,
+                headers=headers,
+                params=request_params,
+                timeout=30
+            )
+            if response.status_code == 429:
+                if attempt == 4:
+                    response.raise_for_status()
+
+                wait_seconds = 2 ** (attempt + 1)
+                logger.warning(
+                    "Rate limited. Waiting %s seconds...", wait_seconds
+                )
+
+                time.sleep(wait_seconds)
+                continue
+            break
+
+        if response.status_code == 204:
+            logger.info("No more audit log records available.")
+            break
+
+        response.raise_for_status()
+        payload = response.json()
+
+        records = extract_records(payload)
+        all_records.extend(records)
+        logger.info(
+            "Page %s: Retrieved %s records. Total: %s",
+            page_number, len(records), len(all_records)
+        )
+
+        ## READ THE NEXT PAGE HANDLE IN RESPONSE HEADER
+        next_handle = get_next_handle(response)
+        if not next_handle:
+            logger.info("Pagination is completed.")
+            break
+
+    return all_records
+
