@@ -85,7 +85,7 @@ def get_access_token():
 
     access_token = token_data.get("access_token")
     if not access_token:
-        raise RunTimeError(
+        raise RuntimeError(
             "OAuth response did not contain an access token!"
         )
 
@@ -227,8 +227,8 @@ def export_to_json(records):
         },"records": records
     }
 
-    with open(filepath, "w", encoding="utf-8") as f:
-        json.dump(export_data, f, ensure_ascii=False, indent=4)
+    with open(filepath, "w", encoding="utf-8") as file:
+        json.dump(export_data, file, ensure_ascii=False, indent=4)
 
     logger.info("JSON export completed.")
     logger.info("File: %s", filepath.resolve())
