@@ -1,0 +1,8 @@
+/mta_archives/
+/node_modules/
+/exports/
+/exports/*
+__pycache__/
+*.pyc
+.env
+.venv
