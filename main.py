@@ -55,10 +55,10 @@ def validate_config():
             "Both TIME_FROM and TIME_TO must be provided!"
         )
 
-    if TIME_FROM AND TIME_TO:
+    if TIME_FROM and TIME_TO:
         start = datetime.strptime(
             TIME_FROM, "%Y-%m-%dT%H:%M:%S"
-        ).replace(tzinfo=timezone.utc)
+        )
         end = datetime.strptime(
             TIME_TO, "%Y-%m-%dT%H:%M:%S"
         )
@@ -77,9 +77,7 @@ def get_access_token():
     response = requests.post(
         token_url,
         auth={CLIENT_ID, CLIENT_SECRET},
-        data={
-            "grant_type": "client_credentials",
-        }
+        data={"grant_type": "client_credentials"},
         timeout=30
     )
     response.raise_for_status()
